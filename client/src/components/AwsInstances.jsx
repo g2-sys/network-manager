@@ -312,7 +312,7 @@ export default function AwsInstances({ socket }) {
   const running = instances.filter(i => i.state === 'running')
   const stopped = instances.filter(i => i.state === 'stopped')
 
-  const [costPeriod, setCostPeriod] = useState('month')
+  const [costPeriod, setCostPeriod] = useState('monthly')
   const [costs, setCosts] = useState({ daily: null, weekly: null, monthly: null })
   const [costsError, setCostsError] = useState(null)
 
@@ -399,7 +399,7 @@ export default function AwsInstances({ socket }) {
           <div className="flex items-center justify-between mb-1">
             <p className="text-gray-400 text-sm">Est. Cost</p>
             <div className="flex gap-1">
-              {[['today', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([val, label]) => (
+              {[['daily', 'Today'], ['weekly', 'Week'], ['monthly', 'Month']].map(([val, label]) => (
                 <button
                   key={val}
                   onClick={() => setCostPeriod(val)}
