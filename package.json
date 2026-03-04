@@ -1,0 +1,32 @@
+{
+  "name": "network-monitor",
+  "version": "1.0.0",
+  "description": "Network monitoring dashboard with nmap integration",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "concurrently \"npm run server:dev\" \"npm run client:dev\"",
+    "server:dev": "nodemon server/index.js",
+    "client:dev": "cd client && npm run dev",
+    "build": "cd client && npm run build",
+    "install:all": "npm install && cd client && npm install",
+    "db:migrate": "node server/db/migrate.js",
+    "db:seed": "node server/db/seed.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudtrail": "^3.967.0",
+    "@aws-sdk/client-cost-explorer": "^3.967.0",
+    "@aws-sdk/client-ec2": "^3.929.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "node-nmap": "^4.0.0",
+    "pg": "^8.11.3",
+    "socket.io": "^4.7.2",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "nodemon": "^3.0.2"
+  }
+}
