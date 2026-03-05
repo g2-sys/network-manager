@@ -92,6 +92,37 @@ CREATE INDEX IF NOT EXISTS idx_status_history_time ON client_status_history(reco
 -- Add connection_type column (safe to run on existing DB)
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS connection_type VARCHAR(20) DEFAULT 'unknown';
 
+-- Add aws_instance_id column (safe to run on existing DB)
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS aws_instance_id VARCHAR(255);
+
+-- SSH session monitoring columns
+ALTER TABLE clients
+  ADD COLUMN IF NOT EXISTS ssh_user VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS ssh_active BOOLEAN NOT NULL DEFAULT false;
+
+-- SSH sessions table: tracks active and historical SSH sessions per device
+CREATE TABLE IF NOT EXISTS ssh_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  username VARCHAR(64),
+  terminal VARCHAR(32),
+  connected_from VARCHAR(255),
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ,
+  is_active BOOLEAN NOT NULL DEFAULT true
+);
+
+CREATE INDEX IF NOT EXISTS idx_ssh_sessions_client_id ON ssh_sessions(client_id);
+CREATE INDEX IF NOT EXISTS idx_ssh_sessions_is_active ON ssh_sessions(is_active);
+
+-- Prevent duplicate active rows for the same session on re-poll
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ssh_sessions_active_unique
+  ON ssh_sessions(client_id, username, terminal)
+  WHERE is_active = true;
+
+-- ssh_user column replaced by friendly_name as the SSH username
+ALTER TABLE clients DROP COLUMN IF EXISTS ssh_user;
+
 -- Insert default settings
 INSERT INTO settings (key, value) VALUES
   ('scan_network', '"10.0.0.0/24"'),

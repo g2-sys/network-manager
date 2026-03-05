@@ -11,6 +11,7 @@ const settingsRoutes = require('./routes/settings');
 const awsRoutes = require('./routes/aws');
 const feedbackRoutes = require('./routes/feedback');
 const NetworkScanner = require('./services/NetworkScanner');
+const { startSshPoller } = require('./services/sshPoller');
 const db = require('./db');
 
 const app = express();
@@ -86,6 +87,9 @@ async function startServer() {
 
       // Start network scanning
       scanner.start();
+
+      // Start SSH session polling
+      startSshPoller(io);
     });
   } catch (err) {
     console.error('Failed to start server:', err);

@@ -100,12 +100,17 @@ function App() {
     const updated = [...deviceTypes, newType]
     setDeviceTypes(updated)
     try {
-      await fetch('/api/settings/device_types', {
+      const res = await fetch('/api/settings/device_types', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ value: updated })
       })
+      if (!res.ok) {
+        setDeviceTypes(deviceTypes)
+        console.error('Failed to save device types:', await res.text())
+      }
     } catch (err) {
+      setDeviceTypes(deviceTypes)
       console.error('Failed to save device types:', err)
     }
     return value
@@ -315,6 +320,23 @@ function App() {
       }
     })
 
+    socket.on('ssh-session-started', ({ clientId, friendlyName, ipAddress, username }) => {
+      setClients(prev => prev.map(c =>
+        c.id === clientId ? { ...c, ssh_active: true } : c
+      ))
+      addNotification({
+        type: 'ssh-session-started',
+        title: 'SSH Session Opened',
+        message: `${friendlyName || ipAddress} — ${username}`
+      })
+    })
+
+    socket.on('ssh-session-ended', ({ clientId }) => {
+      setClients(prev => prev.map(c =>
+        c.id === clientId ? { ...c, ssh_active: false } : c
+      ))
+    })
+
     return () => {
       socket.off('connect')
       socket.off('scan-started')
@@ -325,6 +347,8 @@ function App() {
       socket.off('client-offline')
       socket.off('client-updated')
       socket.off('client-ports-updated')
+      socket.off('ssh-session-started')
+      socket.off('ssh-session-ended')
     }
   }, [selectedClient?.id, fetchClients])
 
@@ -358,6 +382,7 @@ function App() {
                   onFilterChange={setFilter}
                   onSelectClient={fetchClientDetails}
                   selectedClientId={selectedClient?.id}
+                  deviceTypes={deviceTypes}
                 />
               </div>
 
@@ -370,6 +395,7 @@ function App() {
                     onClose={() => setSelectedClient(null)}
                     deviceTypes={deviceTypes}
                     onAddDeviceType={addDeviceType}
+                    socket={socket}
                   />
                 ) : (
                   <div className="bg-slate-800 rounded-lg p-6 text-center text-gray-400">

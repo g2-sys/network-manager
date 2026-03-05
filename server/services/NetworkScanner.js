@@ -2,6 +2,7 @@ const { spawn, exec } = require('child_process');
 const { v4: uuidv4 } = require('uuid');
 const dns = require('dns');
 const { promisify } = require('util');
+const { closeSessionsForClient } = require('./sshPoller');
 
 const execAsync = promisify(exec);
 const dnsReverse = promisify(dns.reverse);
@@ -497,6 +498,9 @@ class NetworkScanner {
           mac: client.mac_address,
           timestamp: new Date()
         });
+
+        // Close any active SSH sessions for this device
+        closeSessionsForClient(client.id, this.io);
 
         offlineCount++;
       }

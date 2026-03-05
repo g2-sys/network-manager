@@ -1,3 +1,10 @@
 [
-
+  {
+    "id": "303e18cd-e786-4ed2-b278-b694c44bb5b1",
+    "type": "general",
+    "message": "Feature Request: \"Currently Assigned To\" Field for Hardware Assets\n\nI'd like to suggest adding a field that tracks who is currently using each hardware asset. Right now, the system monitors the assets themselves but there's no way to see at a glance which team member has possession of or is actively using a specific piece of hardware.\n\nIdeally, this would include:\n\n- A user/name field tied to each asset\n\n- A timestamp for when the assignment was made\n\nThis would be a significant improvement for teams managing shared hardware resources. Thank you for considering this.",
+    "name": "Aviran",
+    "timestamp": "2026-03-05T08:13:49.431Z",
+    "dismissed": true
+  }
 ]

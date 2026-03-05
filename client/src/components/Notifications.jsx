@@ -1,22 +1,25 @@
-import { X, Wifi, WifiOff, AlertCircle, Monitor } from 'lucide-react'
+import { X, Wifi, WifiOff, AlertCircle, Monitor, Terminal } from 'lucide-react'
 
 function NotificationItem({ notification, onDismiss, onSelectClient }) {
   const icons = {
     'new-client': AlertCircle,
     'client-online': Wifi,
-    'client-offline': WifiOff
+    'client-offline': WifiOff,
+    'ssh-session-started': Terminal
   }
 
   const colors = {
     'new-client': 'border-yellow-500 bg-yellow-500/10',
     'client-online': 'border-green-500 bg-green-500/10',
-    'client-offline': 'border-gray-500 bg-gray-500/10'
+    'client-offline': 'border-gray-500 bg-gray-500/10',
+    'ssh-session-started': 'border-teal-500 bg-teal-500/10'
   }
 
   const iconColors = {
     'new-client': 'text-yellow-400',
     'client-online': 'text-green-400',
-    'client-offline': 'text-gray-400'
+    'client-offline': 'text-gray-400',
+    'ssh-session-started': 'text-teal-400'
   }
 
   const Icon = icons[notification.type] || Monitor

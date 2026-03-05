@@ -73,6 +73,12 @@ function ClientCard({ client, onSelect, isSelected }) {
         </div>
 
         <div className="flex items-center gap-2">
+          {client.ssh_active && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-500/20 text-teal-400">
+              <Terminal className="w-3 h-3" />
+              SSH
+            </span>
+          )}
           {client.is_online ? (
             <span className="flex items-center gap-1 text-xs text-green-400">
               <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
@@ -115,20 +121,23 @@ function ClientCard({ client, onSelect, isSelected }) {
         )}
       </div>
 
-      {(client.friendly_name || client.device_type || client.location) && (
+      {(client.friendly_name || client.device_type || client.location || client.ssh_active) && (
         <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-500">
           {client.friendly_name && <span>User: {client.friendly_name}</span>}
           {client.device_type && <span>Type: {client.device_type}</span>}
           {client.location && <span>Location: {client.location}</span>}
+          {client.ssh_active && (
+            <span className="text-teal-400">SSH: {client.ssh_session_user || 'active'}</span>
+          )}
         </div>
       )}
     </div>
   )
 }
 
-function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedClientId }) {
+function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedClientId, deviceTypes = [] }) {
   const [showFilters, setShowFilters] = useState(false)
-  const [connFilter, setConnFilter] = useState('all') // 'all' | 'wifi' | 'wired' | 'unknown'
+  const [deviceTypeFilter, setDeviceTypeFilter] = useState('all')
   const [sortBy, setSortBy] = useState('last_seen') // 'last_seen' | 'first_seen_asc' | 'first_seen_desc'
 
   const statusOptions = [
@@ -138,21 +147,21 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
     { value: 'new', label: 'New' }
   ]
 
-  const connOptions = [
-    { value: 'all', label: 'All', icon: null },
-    { value: 'wifi', label: 'WiFi', icon: Wifi },
-    { value: 'wired', label: 'Wired', icon: Cable },
-    { value: 'unknown', label: 'Unknown', icon: null },
-  ]
-
   const sortOptions = [
     { value: 'last_seen', label: 'Last seen' },
     { value: 'first_seen_desc', label: 'Newest first' },
     { value: 'first_seen_asc', label: 'Oldest first' },
   ]
 
+  // Derive present device types from the current client list
+  const presentTypes = [...new Set(clients.map(c => c.device_type).filter(Boolean))]
+  const getTypeLabel = (value) => {
+    const found = deviceTypes.find(dt => dt.value === value)
+    return found ? found.label : value
+  }
+
   const displayedClients = [...clients]
-    .filter(c => connFilter === 'all' || (c.connection_type || 'unknown') === connFilter)
+    .filter(c => deviceTypeFilter === 'all' || c.device_type === deviceTypeFilter)
     .sort((a, b) => {
       if (sortBy === 'first_seen_asc') return new Date(a.first_seen) - new Date(b.first_seen)
       if (sortBy === 'first_seen_desc') return new Date(b.first_seen) - new Date(a.first_seen)
@@ -217,28 +226,38 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
               ))}
             </div>
 
-            {/* Connection type filter */}
-            <div className="flex gap-2 flex-wrap">
-              {connOptions.map(option => {
-                const Icon = option.icon
-                return (
+            {/* Device type filter */}
+            {presentTypes.length > 0 && (
+              <div className="flex gap-2 flex-wrap">
+                <button
+                  onClick={() => setDeviceTypeFilter('all')}
+                  className={`
+                    px-3 py-1.5 rounded text-sm transition-colors
+                    ${deviceTypeFilter === 'all'
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-700 text-gray-400 hover:text-white'
+                    }
+                  `}
+                >
+                  All types
+                </button>
+                {presentTypes.map(type => (
                   <button
-                    key={option.value}
-                    onClick={() => setConnFilter(option.value)}
+                    key={type}
+                    onClick={() => setDeviceTypeFilter(type)}
                     className={`
-                      flex items-center gap-1.5 px-3 py-1.5 rounded text-sm transition-colors
-                      ${connFilter === option.value
+                      px-3 py-1.5 rounded text-sm transition-colors
+                      ${deviceTypeFilter === type
                         ? 'bg-purple-600 text-white'
                         : 'bg-slate-700 text-gray-400 hover:text-white'
                       }
                     `}
                   >
-                    {Icon && <Icon className="w-3.5 h-3.5" />}
-                    {option.label}
+                    {getTypeLabel(type)}
                   </button>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            )}
 
             {/* Sort */}
             <div className="flex items-center gap-2">
@@ -271,7 +290,7 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
           <div className="text-center py-8 text-gray-400">
             <Monitor className="w-12 h-12 mx-auto mb-3 opacity-50" />
             <p>No devices found</p>
-            {(filter.search || connFilter !== 'all') && (
+            {(filter.search || deviceTypeFilter !== 'all') && (
               <p className="text-sm mt-1">Try adjusting your filters</p>
             )}
           </div>

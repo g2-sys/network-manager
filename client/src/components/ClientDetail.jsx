@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   X, Save, RefreshCw, Star, Plus,
-  Clock, MapPin, User, FileText, Terminal
+  Clock, MapPin, User, FileText, Terminal, ChevronDown, ChevronRight
 } from 'lucide-react'
 import SshConfigModal from './SshConfigModal'
 
-function ClientDetail({ client, onUpdate, onRescan, onClose, deviceTypes = [], onAddDeviceType }) {
+function ClientDetail({ client, onUpdate, onRescan, onClose, deviceTypes = [], onAddDeviceType, socket }) {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [rescanning, setRescanning] = useState(false)
@@ -22,6 +22,23 @@ function ClientDetail({ client, onUpdate, onRescan, onClose, deviceTypes = [], o
     is_favorite: client.is_favorite || false
   })
 
+  // SSH Sessions state
+  const [sshExpanded, setSshExpanded] = useState(false)
+  const [sshSessions, setSshSessions] = useState({ active: [], history: [] })
+
+  const hasSsh = !!(client.ports && client.ports.some(p => p.port === 22))
+
+  const fetchSshSessions = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/clients/${client.id}/ssh-sessions`)
+      if (!res.ok) return
+      const data = await res.json()
+      if (data.active && data.history) setSshSessions(data)
+    } catch {
+      // silently ignore
+    }
+  }, [client.id])
+
   useEffect(() => {
     setFormData({
       friendly_name: client.friendly_name || '',
@@ -33,7 +50,27 @@ function ClientDetail({ client, onUpdate, onRescan, onClose, deviceTypes = [], o
       is_favorite: client.is_favorite || false
     })
     setEditing(false)
+    setSshExpanded(false)
   }, [client.id])
+
+  // Live refresh SSH sessions when the section is open
+  useEffect(() => {
+    if (!sshExpanded || !socket) return
+
+    fetchSshSessions()
+
+    function onSshEvent(data) {
+      if (data.clientId === client.id) fetchSshSessions()
+    }
+
+    socket.on('ssh-session-started', onSshEvent)
+    socket.on('ssh-session-ended', onSshEvent)
+
+    return () => {
+      socket.off('ssh-session-started', onSshEvent)
+      socket.off('ssh-session-ended', onSshEvent)
+    }
+  }, [sshExpanded, socket, client.id, fetchSshSessions])
 
   const handleSave = async () => {
     setSaving(true)
@@ -421,6 +458,80 @@ function ClientDetail({ client, onUpdate, onRescan, onClose, deviceTypes = [], o
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* SSH Sessions */}
+        {hasSsh && (
+          <div className="border-t border-slate-700 pt-4">
+            <button
+              onClick={() => setSshExpanded(v => !v)}
+              className="flex items-center justify-between w-full text-left"
+            >
+              <h3 className="text-sm font-medium text-gray-300 flex items-center gap-2">
+                <Terminal className="w-4 h-4 text-teal-400" />
+                SSH Sessions
+                {client.ssh_active && (
+                  <span className="px-1.5 py-0.5 rounded-full text-xs bg-teal-500/20 text-teal-400">active</span>
+                )}
+              </h3>
+              {sshExpanded
+                ? <ChevronDown className="w-4 h-4 text-gray-400" />
+                : <ChevronRight className="w-4 h-4 text-gray-400" />
+              }
+            </button>
+
+            {sshExpanded && (
+              <div className="mt-3 space-y-3">
+                {/* Active sessions */}
+                {sshSessions.active.length > 0 ? (
+                  <div className="space-y-1">
+                    <p className="text-xs text-teal-400 uppercase tracking-wide">Active</p>
+                    {sshSessions.active.map(s => (
+                      <div key={s.id} className="px-3 py-2 rounded bg-teal-500/10 border border-teal-500/20 text-xs space-y-0.5">
+                        <div className="flex justify-between">
+                          <span className="font-mono text-teal-300">{s.username}</span>
+                          <span className="text-gray-400">{s.terminal}</span>
+                        </div>
+                        {s.connected_from && (
+                          <div className="text-gray-400 font-mono truncate">{s.connected_from}</div>
+                        )}
+                        <div className="text-gray-500">{new Date(s.detected_at).toLocaleString()}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500 italic">No active sessions</p>
+                )}
+
+                {/* Session history */}
+                {sshSessions.history.filter(s => !s.is_active).length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-gray-400 uppercase tracking-wide">History</p>
+                    <div className="max-h-40 overflow-y-auto space-y-1">
+                      {sshSessions.history.filter(s => !s.is_active).map(s => {
+                        const duration = s.ended_at
+                          ? Math.round((new Date(s.ended_at) - new Date(s.detected_at)) / 1000)
+                          : null
+                        return (
+                          <div key={s.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-700/50">
+                            <span className="font-mono text-gray-300">{s.username}</span>
+                            <span className="text-gray-500">{s.terminal}</span>
+                            <span className="text-gray-500">
+                              {duration !== null
+                                ? duration >= 60
+                                  ? `${Math.floor(duration / 60)}m ${duration % 60}s`
+                                  : `${duration}s`
+                                : '—'}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

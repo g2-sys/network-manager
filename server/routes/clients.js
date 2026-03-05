@@ -14,7 +14,10 @@ router.get('/', async (req, res) => {
           'protocol', cp.protocol,
           'service', cp.service,
           'version', cp.version
-        )) FROM client_ports cp WHERE cp.client_id = c.id) as ports
+        )) FROM client_ports cp WHERE cp.client_id = c.id) as ports,
+        (SELECT username FROM ssh_sessions
+         WHERE client_id = c.id AND is_active = true
+         LIMIT 1) as ssh_session_user
       FROM clients c
       WHERE 1=1
     `;
@@ -68,7 +71,10 @@ router.get('/:id', async (req, res) => {
           'protocol', cp.protocol,
           'service', cp.service,
           'version', cp.version
-        ) ORDER BY cp.port) FROM client_ports cp WHERE cp.client_id = c.id) as ports
+        ) ORDER BY cp.port) FROM client_ports cp WHERE cp.client_id = c.id) as ports,
+        (SELECT username FROM ssh_sessions
+         WHERE client_id = c.id AND is_active = true
+         LIMIT 1) as ssh_session_user
        FROM clients c WHERE c.id = $1`,
       [id]
     );
@@ -190,6 +196,36 @@ router.get('/:id/history', async (req, res) => {
   } catch (err) {
     console.error('Error fetching history:', err);
     res.status(500).json({ error: 'Failed to fetch history' });
+  }
+});
+
+// Get SSH sessions for a client
+router.get('/:id/ssh-sessions', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const [activeResult, historyResult] = await Promise.all([
+      db.query(
+        `SELECT id, username, terminal, connected_from, detected_at
+         FROM ssh_sessions
+         WHERE client_id = $1 AND is_active = true
+         ORDER BY detected_at DESC`,
+        [id]
+      ),
+      db.query(
+        `SELECT id, username, terminal, connected_from, detected_at, ended_at, is_active
+         FROM ssh_sessions
+         WHERE client_id = $1
+         ORDER BY detected_at DESC
+         LIMIT 50`,
+        [id]
+      )
+    ]);
+
+    res.json({ active: activeResult.rows, history: historyResult.rows });
+  } catch (err) {
+    console.error('Error fetching SSH sessions:', err);
+    res.status(500).json({ error: 'Failed to fetch SSH sessions' });
   }
 });
 
