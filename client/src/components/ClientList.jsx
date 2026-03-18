@@ -150,6 +150,15 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
   const [showFilters, setShowFilters] = useState(false)
   const [deviceTypeFilter, setDeviceTypeFilter] = useState('all')
   const [sortBy, setSortBy] = useState('last_seen') // 'last_seen' | 'first_seen_asc' | 'first_seen_desc'
+  const [showUnidentified, setShowUnidentified] = useState(
+    () => JSON.parse(localStorage.getItem('showUnidentified') ?? 'false')
+  )
+
+  const toggleShowUnidentified = () => {
+    const next = !showUnidentified
+    setShowUnidentified(next)
+    localStorage.setItem('showUnidentified', JSON.stringify(next))
+  }
 
   const statusOptions = [
     { value: 'all', label: 'All' },
@@ -171,7 +180,10 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
     return found ? found.label : value
   }
 
+  const unidentifiedCount = clients.filter(c => !c.mac_address).length
+
   const displayedClients = [...clients]
+    .filter(c => showUnidentified || !!c.mac_address)
     .filter(c => deviceTypeFilter === 'all' || c.device_type === deviceTypeFilter)
     .sort((a, b) => {
       if (sortBy === 'first_seen_asc') return new Date(a.first_seen) - new Date(b.first_seen)
@@ -213,6 +225,25 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
             `}
           >
             <Filter className="w-4 h-4" />
+          </button>
+
+          <button
+            onClick={toggleShowUnidentified}
+            className={`
+              px-3 py-2 rounded-lg border transition-colors flex items-center gap-2 text-sm whitespace-nowrap
+              ${showUnidentified
+                ? 'bg-orange-500/20 border-orange-500/50 text-orange-400'
+                : 'bg-slate-700 border-slate-600 text-gray-400 hover:text-white'
+              }
+            `}
+            title={showUnidentified ? 'Hide unidentified devices' : 'Show unidentified devices'}
+          >
+            {showUnidentified ? 'Hide unidentified' : 'Show unidentified'}
+            {!showUnidentified && unidentifiedCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-400 text-xs font-medium">
+                {unidentifiedCount}
+              </span>
+            )}
           </button>
         </div>
 
