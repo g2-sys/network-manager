@@ -108,10 +108,12 @@ function App() {
       if (!res.ok) {
         setDeviceTypes(deviceTypes)
         console.error('Failed to save device types:', await res.text())
+        addNotification({ type: 'error', message: 'Failed to save device type. Please try again.' })
       }
     } catch (err) {
       setDeviceTypes(deviceTypes)
       console.error('Failed to save device types:', err)
+      addNotification({ type: 'error', message: 'Failed to save device type. Please try again.' })
     }
     return value
   }

@@ -1,4 +1,5 @@
 const { spawn, exec } = require('child_process');
+const fs = require('fs/promises');
 const { v4: uuidv4 } = require('uuid');
 const dns = require('dns');
 const { promisify } = require('util');
@@ -129,6 +130,20 @@ class NetworkScanner {
         return;
       }
 
+      // Enrich with ARP cache for hosts where nmap didn't capture MAC
+      // (nmap requires root for ARP; /proc/net/arp is populated by the kernel for free)
+      const arpCache = await this.getArpCache();
+      let arpEnriched = 0;
+      for (const host of hosts) {
+        if (!host.mac && arpCache.has(host.ip)) {
+          host.mac = arpCache.get(host.ip);
+          arpEnriched++;
+        }
+      }
+      if (arpEnriched > 0) {
+        console.log(`ARP cache enriched ${arpEnriched} host(s) with MAC addresses`);
+      }
+
       console.log(`Discovery found ${hosts.length} hosts`);
 
       // Process discovered hosts
@@ -141,6 +156,9 @@ class NetworkScanner {
 
       // Mark hosts that weren't found as offline
       const offlineCount = await this.markOfflineHosts(hosts);
+
+      // Clean up stale no-MAC devices
+      await this.cleanupStaleNoMacClients(hosts);
 
       const duration = Date.now() - startTime;
 
@@ -330,6 +348,26 @@ class NetworkScanner {
     return ports;
   }
 
+  async getArpCache() {
+    try {
+      const content = await fs.readFile('/proc/net/arp', 'utf8');
+      const map = new Map();
+      for (const line of content.trim().split('\n').slice(1)) {
+        const parts = line.trim().split(/\s+/);
+        // /proc/net/arp columns: IP | HW type | Flags | HW address | Mask | Device
+        const ip = parts[0];
+        const flags = parseInt(parts[2], 16);
+        const mac = parts[3];
+        if (ip && mac && mac !== '00:00:00:00:00:00' && flags >= 2) {
+          map.set(ip, mac.toUpperCase());
+        }
+      }
+      return map;
+    } catch {
+      return new Map(); // graceful degradation on non-Linux or missing cache
+    }
+  }
+
   async processHosts(hosts) {
     let newHosts = 0;
 
@@ -349,14 +387,31 @@ class NetworkScanner {
         let client = null;
 
         if (host.mac) {
-          const result = await this.db.query(
+          let result = await this.db.query(
             'SELECT * FROM clients WHERE mac_address = $1',
             [host.mac]
           );
           client = result.rows[0];
+
+          // Migration: no MAC record found — check for a legacy null-mac record at same IP.
+          // Handles devices stored before ARP enrichment was added.
+          if (!client) {
+            result = await this.db.query(
+              'SELECT * FROM clients WHERE ip_address = $1 AND mac_address IS NULL',
+              [host.ip]
+            );
+            if (result.rows[0]) {
+              await this.db.query(
+                'UPDATE clients SET mac_address = $1 WHERE id = $2',
+                [host.mac, result.rows[0].id]
+              );
+              client = { ...result.rows[0], mac_address: host.mac };
+              console.log(`Migrated null-mac record id=${result.rows[0].id} (${host.ip}) → MAC ${host.mac}`);
+            }
+          }
         } else {
           const result = await this.db.query(
-            'SELECT * FROM clients WHERE ip_address = $1 AND mac_address IS NULL',
+            'SELECT * FROM clients WHERE ip_address = $1 ORDER BY (mac_address IS NOT NULL) DESC LIMIT 1',
             [host.ip]
           );
           client = result.rows[0];
@@ -405,6 +460,12 @@ class NetworkScanner {
     const result = await this.db.query(
       `INSERT INTO clients (mac_address, ip_address, hostname, vendor, is_online, first_seen, last_seen)
        VALUES ($1, $2, $3, $4, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+       ON CONFLICT (mac_address) DO UPDATE SET
+         ip_address = EXCLUDED.ip_address,
+         hostname   = COALESCE(EXCLUDED.hostname, clients.hostname),
+         vendor     = COALESCE(EXCLUDED.vendor, clients.vendor),
+         is_online  = true,
+         last_seen  = CURRENT_TIMESTAMP
        RETURNING *`,
       [host.mac, host.ip, host.hostname, host.vendor]
     );
@@ -507,6 +568,29 @@ class NetworkScanner {
     }
 
     return offlineCount;
+  }
+
+  async cleanupStaleNoMacClients(currentHosts) {
+    const currentIPs = currentHosts.map(h => h.ip);
+    const thresholdMinutes = parseInt(process.env.STALE_NO_MAC_THRESHOLD_MINUTES)
+      || Math.ceil((parseInt(process.env.SCAN_INTERVAL_MS) || 60000) / 1000 / 60) * 2;
+
+    try {
+      const result = await this.db.query(
+        `DELETE FROM clients
+         WHERE mac_address IS NULL
+           AND ip_address != ALL($1::inet[])
+           AND last_seen < NOW() - ($2 || ' minutes')::INTERVAL
+         RETURNING id, ip_address`,
+        [currentIPs, thresholdMinutes]
+      );
+
+      if (result.rows.length > 0) {
+        console.log(`Cleaned up ${result.rows.length} stale no-MAC client(s)`);
+      }
+    } catch (err) {
+      console.error('Cleanup stale no-MAC clients failed:', err);
+    }
   }
 
   async recordScanHistory(hostsFound, newHosts, offlineHosts, duration) {

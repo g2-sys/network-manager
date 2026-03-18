@@ -34,7 +34,11 @@ function getNewLabel(firstSeen) {
   return 'New to network'
 }
 
-function ClientCard({ client, onSelect, isSelected }) {
+function ClientCard({ client, onSelect, isSelected, deviceTypes = [] }) {
+  const getTypeLabel = (value) => {
+    const found = deviceTypes.find(dt => dt.value === value)
+    return found ? found.label : value
+  }
   const Icon = getDeviceIcon(client.device_type)
   const displayName = client.friendly_name || client.hostname || client.ip_address
 
@@ -67,6 +71,11 @@ function ClientCard({ client, onSelect, isSelected }) {
                   {getNewLabel(client.first_seen)}
                 </span>
               )}
+              {!client.mac_address && (
+                <span className="px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 rounded">
+                  Unidentified
+                </span>
+              )}
             </div>
             <p className="text-sm text-gray-400 truncate">{client.ip_address}</p>
           </div>
@@ -94,11 +103,13 @@ function ClientCard({ client, onSelect, isSelected }) {
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {client.mac_address && (
-          <span className="px-2 py-1 bg-slate-700 rounded text-gray-300">
-            {client.mac_address}
-          </span>
-        )}
+        <span className={`px-2 py-1 rounded font-mono ${
+          client.mac_address
+            ? 'bg-slate-700 text-gray-300'
+            : 'bg-gray-700 text-gray-500'
+        }`}>
+          MAC: {client.mac_address || 'unknown'}
+        </span>
         {client.vendor && (
           <span className="px-2 py-1 bg-slate-700 rounded text-gray-300 truncate max-w-[150px]">
             {client.vendor}
@@ -121,10 +132,10 @@ function ClientCard({ client, onSelect, isSelected }) {
         )}
       </div>
 
-      {(client.friendly_name || client.device_type || client.location || client.ssh_active) && (
+      {client.mac_address && (client.friendly_name || client.device_type || client.location || client.ssh_active) && (
         <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-500">
           {client.friendly_name && <span>User: {client.friendly_name}</span>}
-          {client.device_type && <span>Type: {client.device_type}</span>}
+          {client.device_type && <span>Type: {getTypeLabel(client.device_type)}</span>}
           {client.location && <span>Location: {client.location}</span>}
           {client.ssh_active && (
             <span className="text-teal-400">SSH: {client.ssh_session_user || 'active'}</span>
@@ -301,6 +312,7 @@ function ClientList({ clients, filter, onFilterChange, onSelectClient, selectedC
               client={client}
               onSelect={onSelectClient}
               isSelected={selectedClientId === client.id}
+              deviceTypes={deviceTypes}
             />
           ))
         )}

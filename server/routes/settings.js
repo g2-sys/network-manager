@@ -52,7 +52,7 @@ router.put('/:key', async (req, res) => {
        ON CONFLICT (key) DO UPDATE
        SET value = $2, updated_at = CURRENT_TIMESTAMP
        RETURNING *`,
-      [key, value]
+      [key, JSON.stringify(value)]
     );
 
     res.json({ key, value: result.rows[0].value });

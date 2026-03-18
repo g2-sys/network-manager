@@ -89,6 +89,10 @@ CREATE INDEX IF NOT EXISTS idx_client_ports_client ON client_ports(client_id);
 CREATE INDEX IF NOT EXISTS idx_status_history_client ON client_status_history(client_id);
 CREATE INDEX IF NOT EXISTS idx_status_history_time ON client_status_history(recorded_at);
 
+-- Prevent duplicate no-MAC devices at the same IP address
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clients_unique_ip_no_mac
+  ON clients(ip_address) WHERE mac_address IS NULL;
+
 -- Add connection_type column (safe to run on existing DB)
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS connection_type VARCHAR(20) DEFAULT 'unknown';
 
