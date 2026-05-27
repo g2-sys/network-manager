@@ -7,6 +7,7 @@ import FindDevice from './components/FindDevice'
 import Notifications from './components/Notifications'
 import Header from './components/Header'
 import AwsInstances from './components/AwsInstances'
+import AwsPasswordModal from './components/AwsPasswordModal'
 import FeedbackWidget from './components/FeedbackWidget'
 
 const socket = io(window.location.origin, {
@@ -19,6 +20,7 @@ function App() {
   const [notifications, setNotifications] = useState([])
   const [scanStatus, setScanStatus] = useState({ isScanning: false })
   const [activeTab, setActiveTab] = useState('network')
+  const [showAwsPasswordModal, setShowAwsPasswordModal] = useState(false)
   const [filter, setFilter] = useState({ status: 'all', search: '' })
   const [stats, setStats] = useState(null)
   const [deviceTypes, setDeviceTypes] = useState([
@@ -31,6 +33,14 @@ function App() {
     { value: 'router', label: 'Router' },
     { value: 'nuc', label: 'NUC' },
   ])
+
+  const handleTabChange = (tab) => {
+    if (tab === 'aws' && sessionStorage.getItem('awsAuthenticated') !== 'true') {
+      setShowAwsPasswordModal(true)
+    } else {
+      setActiveTab(tab)
+    }
+  }
 
   // Find Device feature
   const [findDevicePhase, setFindDevicePhase] = useState(null) // null|'disconnect'|'scanning-baseline'|'waiting'|'scanning-compare'|'results'
@@ -362,7 +372,7 @@ function App() {
         onStopScan={stopScan}
         onFindDevice={startFindDevice}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
       />
 
       <div className="container mx-auto px-4 py-6">
@@ -417,6 +427,13 @@ function App() {
       />
 
       <FeedbackWidget />
+
+      {showAwsPasswordModal && (
+        <AwsPasswordModal
+          onSuccess={() => { setShowAwsPasswordModal(false); setActiveTab('aws') }}
+          onCancel={() => setShowAwsPasswordModal(false)}
+        />
+      )}
 
       {findDevicePhase && (
         <FindDevice

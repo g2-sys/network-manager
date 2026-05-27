@@ -17,6 +17,18 @@ function getRegions() {
   return raw.split(',').map(r => r.trim()).filter(Boolean);
 }
 
+// POST /api/aws/verify-password
+router.post('/verify-password', (req, res) => {
+  const { password } = req.body;
+  const expected = process.env.AWS_TAB_PASSWORD;
+  if (!expected) return res.status(503).json({ error: 'AWS_TAB_PASSWORD not configured' });
+  if (password === expected) {
+    res.json({ ok: true });
+  } else {
+    res.status(401).json({ error: 'Incorrect password' });
+  }
+});
+
 // GET /api/aws/instances
 router.get('/instances', async (req, res) => {
   const aws = getAwsService();

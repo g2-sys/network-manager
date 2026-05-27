@@ -21,15 +21,15 @@
     "message": "I wanted to add a new type (Hikvision camera) to the device types. It fails",
     "name": "Adding new type of device doesn't work",
     "timestamp": "2026-03-15T14:02:51.401Z",
-    "dismissed": false
+    "dismissed": true
   },
   {
+    "dismissed": true,
     "id": "ab996a46-4c8c-4806-bbf2-ed71a7c0fe43",
     "type": "general",
     "message": "(Using this as you asked to use ticketing system).\n\nCan you please add more money to our anthropic API account so people can use the Amel studio\n\nThanks\n\nYair",
     "name": "Need to add more money to our anthropic account",
-    "timestamp": "2026-03-17T11:50:01.427Z",
-    "dismissed": false
+    "timestamp": "2026-03-17T11:50:01.427Z"
   },
   {
     "id": "a0a896e6-d048-4197-ac35-ea4475a586eb",
@@ -37,6 +37,6 @@
     "message": "Each device appears twice - 1 with IP and the other with both - IP + MAC.\nI think that only the MAC based record is relevant and we better remove the IP based mapping to avoid duplications",
     "name": "Mashmo",
     "timestamp": "2026-03-18T09:09:27.514Z",
-    "dismissed": false
+    "dismissed": true
   }
 ]
